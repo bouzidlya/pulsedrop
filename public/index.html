@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseDrop — Presse-papiers local éphémère</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    textarea, input { width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; padding: 0.75rem; font-size: 1rem; }
+    textarea { min-height: 120px; resize: vertical; }
+    button { margin-top: 0.75rem; background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 8px; padding: 0.7rem 1.2rem; cursor: pointer; }
+    .code-badge { display: inline-block; margin-top: 0.75rem; font-size: 1.5rem; letter-spacing: 0.2rem; font-weight: 800; background: #0f172a; padding: 0.5rem 1rem; border-radius: 8px; color: #38bdf8; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #0f172a; padding: 0.9rem; border-radius: 8px; }
+    .row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; font-size: 0.9rem; color: #94a3b8; }
+    .row input { width: auto; }
+  </style>
+</head>
+<body>
+  <h1>PulseDrop</h1>
+  <p style="color:#94a3b8;">Échange rapide de texte ou snippet sur le réseau local, sans compte ni stockage durable.</p>
+
+  <div class="card">
+    <h2>1. Envoyer un texte</h2>
+    <textarea id="dropText" placeholder="Colle ici un lien, une commande, une note ou un bout de code..."></textarea>
+    <label class="row">
+      <input type="checkbox" id="burnAfterRead" checked />
+      <span>Supprimer automatiquement après la première lecture</span>
+    </label>
+    <button id="sendBtn" type="button">Générer un code</button>
+    <div id="sendResult"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Récupérer avec un code</h2>
+    <input id="codeInput" type="text" maxlength="4" placeholder="Ex: 7K3P" style="text-transform:uppercase;" />
+    <button id="getBtn" type="button">Récupérer</button>
+    <div id="getResult"></div>
+  </div>
+
+  <script>
+    const sendBtn = document.getElementById('sendBtn');
+    const getBtn = document.getElementById('getBtn');
+
+    sendBtn.addEventListener('click', async () => {
+      const text = document.getElementById('dropText').value;
+      const burnAfterRead = document.getElementById('burnAfterRead').checked;
+      const out = document.getElementById('sendResult');
+
+      const res = await fetch('/api/drop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, burnAfterRead })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        out.innerHTML = `<p style="color:#f87171;">${data.error}</p>`;
+        return;
+      }
+      out.innerHTML = `<div>Code généré (valable 5 min) :</div><div class="code-badge">${data.code}</div>`;
+    });
+
+    getBtn.addEventListener('click', async () => {
+      const code = document.getElementById('codeInput').value.trim().toUpperCase();
+      const out = document.getElementById('getResult');
+      if (!code) return;
+
+      const res = await fetch(`/api/drop/${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        out.innerHTML = `<p style="color:#f87171;">${data.error}</p>`;
+        return;
+      }
+      out.innerHTML = `<pre></pre>`;
+      out.querySelector('pre').textContent = data.text;
+    });
+  </script>
+</body>
+</html>
