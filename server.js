@@ -72,16 +72,43 @@ app.get('/api/drop/:code', (req, res) => {
 
 function getLocalAddresses() {
   const nets = os.networkInterfaces();
-  const ips = [];
+  const candidates = [];
+
   for (const name of Object.keys(nets)) {
+    const lowerName = name.toLowerCase();
+    const isVirtualName = /virtual|vbox|vmware|wsl|hyper-v|docker|loopback|vethernet/.test(lowerName);
+
     for (const net of nets[name]) {
       if (net.family === 'IPv4' && !net.internal) {
-        ips.push(net.address);
+        const isVirtualHostOnly = net.address.startsWith('192.168.56.');
+        let score = 10;
+        if (/wi-fi|wifi|wlan|ethernet/.test(lowerName)) score += 20;
+        if (net.address.startsWith('192.168.1.') || net.address.startsWith('192.168.0.') || net.address.startsWith('10.')) score += 10;
+        if (isVirtualName || isVirtualHostOnly) score -= 30;
+
+        candidates.push({ address: net.address, score });
       }
     }
   }
-  return ips;
+
+  return candidates
+    .sort((a, b) => b.score - a.score)
+    .map((c) => c.address);
 }
+const QRCode = require('qrcode');
+
+app.get('/api/lan-info', async (req, res) => {
+  const ips = getLocalAddresses();
+  const primaryIp = ips[0] || 'localhost';
+  const url = `http://${primaryIp}:${PORT}`;
+
+  try {
+    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 180 });
+    res.json({ url, ips, qrDataUrl });
+  } catch (err) {
+    res.status(500).json({ error: 'Impossible de generer le QR code.' });
+  }
+});
 
 app.listen(PORT, '0.0.0.0', () => {
   const ips = getLocalAddresses();

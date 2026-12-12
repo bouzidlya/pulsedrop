@@ -16,10 +16,17 @@
     .row input { width: auto; }
   </style>
 </head>
+
 <body>
   <h1>PulseDrop</h1>
   <p style="color:#94a3b8;">Échange rapide de texte ou snippet sur le réseau local, sans compte ni stockage durable.</p>
-
+  <div id="lanBox" class="card" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+  <div>
+    <div style="font-size:0.85rem; color:#94a3b8;">Accès direct même réseau local (LAN)</div>
+    <div id="lanUrl" style="font-weight:700; color:#38bdf8; margin-top:0.25rem;">Chargement...</div>
+  </div>
+  <img id="lanQr" alt="QR Code LAN" style="border-radius:8px; background:#fff; padding:4px; display:none;" />
+</div>
   <div class="card">
     <h2>1. Envoyer un texte</h2>
     <textarea id="dropText" placeholder="Colle ici un lien, une commande, une note ou un bout de code..."></textarea>
@@ -74,6 +81,20 @@
       out.innerHTML = `<pre></pre>`;
       out.querySelector('pre').textContent = data.text;
     });
+    (async function loadLanInfo() {
+  try {
+    const res = await fetch('/api/lan-info');
+    const data = await res.json();
+    document.getElementById('lanUrl').textContent = data.url;
+    if (data.qrDataUrl) {
+      const img = document.getElementById('lanQr');
+      img.src = data.qrDataUrl;
+      img.style.display = 'block';
+    }
+  } catch (_) {
+    document.getElementById('lanUrl').textContent = 'Indisponible';
+  }
+})();
   </script>
 </body>
 </html>
